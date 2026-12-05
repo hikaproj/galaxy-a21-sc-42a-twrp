@@ -2,10 +2,12 @@
 #
 # SC-42A (a10eu) 用 TWRP recovery.img をビルドして、書き込み可能な形に固める。
 #
-#   ./build.sh              # AOSP (TWRP minimal manifest) のルートで実行する
-#   DIST=dist ./build.sh    # 出力先を指定
+#   ./build.sh                     # device tree 内から実行
+#   ./device/samsung/a10eu/build.sh # AOSP (TWRP minimal manifest) のルートから実行
+#   DIST=dist ./build.sh           # 出力先を指定
 #
-# 前提: このディレクトリが device/samsung/a10eu にあり、build/envsetup.sh がある。
+# 前提: このディレクトリが device/samsung/a10eu にあり、AOSP ルートに
+#       build/envsetup.sh がある (ルートは自動判定する)。
 # 処理:
 #   1. 純正カーネルの bootmode パラメータ名を書き換え (タッチ有効化)
 #   2. lunch twrp_a10eu-eng / mka recoveryimage
@@ -21,12 +23,33 @@ TWRP_LUNCH="${TWRP_LUNCH:-twrp_${DEVICE}-eng}"
 JOBS="${JOBS:-$(nproc --all)}"
 DIST="${DIST:-$PWD/dist}"
 
-cd "$DEVICE_DIR/../.."                      # -> AOSP ルート
-if [ ! -f build/envsetup.sh ]; then
-    echo "エラー: $(pwd) に build/envsetup.sh がありません。" >&2
-    echo "TWRP minimal manifest のルートで実行してください。" >&2
+# AOSP (TWRP minimal manifest) のルートを決める。
+#   呼ばれ方は大きく 2 通りある:
+#     - AOSP ルートから ./device/samsung/a10eu/build.sh（CI はこちら）
+#     - device tree 内から ./build.sh
+#   どちらでもルートへ戻れるように、カレントディレクトリを先に見て、
+#   無ければ device tree の親（device/samsung/a10eu -> 3 階層上）を探す。
+find_aosp_root() {
+    local cand
+    for cand in "$PWD" "$DEVICE_DIR/../../.." "$DEVICE_DIR/../.." "$DEVICE_DIR/.."; do
+        if [ -f "$cand/build/envsetup.sh" ]; then
+            ( cd "$cand" && pwd )
+            return 0
+        fi
+    done
+    return 1
+}
+
+if ! AOSP_ROOT="$(find_aosp_root)"; then
+    echo "エラー: build/envsetup.sh が見つかりません。" >&2
+    echo "  探した場所:" >&2
+    echo "    $PWD" >&2
+    echo "    $DEVICE_DIR/../../.." >&2
+    echo "TWRP minimal manifest のルート (または device/samsung/a10eu) で実行してください。" >&2
     exit 1
 fi
+cd "$AOSP_ROOT"
+echo "== AOSP ルート: $(pwd)"
 
 echo "== 1/5 純正カーネルをパッチ (Himax HX03102 タッチをリカバリーでも有効化)"
 python3 "$DEVICE_DIR/tools/patch_kernel_bootmode.py" "$DEVICE_DIR/prebuilt/Image"
