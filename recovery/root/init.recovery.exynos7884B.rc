@@ -1,0 +1,27 @@
+# Samsung Galaxy A21 SC-42A (a10eu) / Exynos 7884B
+# 純正 init.recovery.exynos7884B.rc を元にした TWRP 用の追加設定。
+# (init.rc が /init.recovery.${ro.hardware}.rc を import する。ro.hardware=exynos7884B)
+
+on init
+    write /proc/sys/kernel/hung_task_timeout_secs 0
+
+    # vendor はまだマウントされていないので、UDC 名と configfs モードを先に確定させる。
+    # 純正 kernel / bootloader: USB コントローラは 13600000.dwc3 (dwc3)
+    setprop sys.usb.controller 13600000.dwc3
+    setprop sys.usb.configfs 1
+
+on fs
+    # カーネル (dwmmc) は /dev/block/platform/13500000.dwmmc0/by-name/* を作るが、
+    # TWRP の super (ダイナミックパーティション) 検出は /dev/block/by-name/super 固定。
+    symlink /dev/block/platform/13500000.dwmmc0/by-name /dev/block/by-name
+
+on late-init
+    setprop ro.debuggable 1
+    setprop service.adb.root 1
+    setprop sys.usb.config adb
+
+on boot
+    # タッチ (Himax HX83102 / TDDI) は起動パラメーター bootmode=2 を見て
+    # カーネル側で probe を中止する。tools/patch_kernel_bootmode.py で
+    # パラメーター名を書き換えたカーネルを使うことで回避している。
+    # (ここで設定する項目は無い)

@@ -1,0 +1,4 @@
+* text=auto eol=lf
+prebuilt/Image binary
+prebuilt/dtb.img binary
+prebuilt/dtbo.img binary

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+#
+# SC-42A (a10eu) 用 TWRP recovery.img をビルドして、書き込み可能な形に固める。
+#
+#   ./build.sh              # AOSP (TWRP minimal manifest) のルートで実行する
+#   DIST=dist ./build.sh    # 出力先を指定
+#
+# 前提: このディレクトリが device/samsung/a10eu にあり、build/envsetup.sh がある。
+# 処理:
+#   1. 純正カーネルの bootmode パラメータ名を書き換え (タッチ有効化)
+#   2. lunch twrp_a10eu-eng / mka recoveryimage
+#   3. Samsung ブートローダー用 "SEANDROIDENFORCE" マーカーを追記
+#   4. 構造チェック (tools/verify_boot_image.py)
+#   5. recovery.img / Odin 用 .tar / .tar.md5 / zip を作る
+#
+set -euo pipefail
+
+DEVICE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEVICE="${DEVICE:-a10eu}"
+TWRP_LUNCH="${TWRP_LUNCH:-twrp_${DEVICE}-eng}"
+JOBS="${JOBS:-$(nproc --all)}"
+DIST="${DIST:-$PWD/dist}"
+
+cd "$DEVICE_DIR/../.."                      # -> AOSP ルート
+if [ ! -f build/envsetup.sh ]; then
+    echo "エラー: $(pwd) に build/envsetup.sh がありません。" >&2
+    echo "TWRP minimal manifest のルートで実行してください。" >&2
+    exit 1
+fi
+
+echo "== 1/5 純正カーネルをパッチ (Himax HX03102 タッチをリカバリーでも有効化)"
+python3 "$DEVICE_DIR/tools/patch_kernel_bootmode.py" "$DEVICE_DIR/prebuilt/Image"
+
+echo "== 2/5 ビルド (lunch ${TWRP_LUNCH} / mka recoveryimage -j${JOBS})"
+export ALLOW_MISSING_DEPENDENCIES=true
+# shellcheck disable=SC1091
+source build/envsetup.sh
+lunch "$TWRP_LUNCH"
+mka recoveryimage -j"$JOBS"
+
+OUT_IMG="out/target/product/${DEVICE}/recovery.img"
+[ -f "$OUT_IMG" ] || { echo "エラー: $OUT_IMG がありません" >&2; exit 1; }
+
+echo "== 3/5 SEANDROIDENFORCE マーカーを追記"
+if [ "$(tail -c 16 "$OUT_IMG")" != "SEANDROIDENFORCE" ]; then
+    printf 'SEANDROIDENFORCE' >> "$OUT_IMG"
+    echo "追記しました"
+else
+    echo "すでに付いています"
+fi
+
+echo "== 4/5 構造チェック"
+python3 "$DEVICE_DIR/tools/verify_boot_image.py" "$OUT_IMG"
+
+echo "== 5/5 パッケージ作成 -> $DIST"
+mkdir -p "$DIST"
+VERSION="$(grep -m1 '^ro.twrp.version=' "out/target/product/${DEVICE}/recovery/root/prop.default" 2>/dev/null | cut -d= -f2 \
+           || true)"
+VERSION="${VERSION:-unknown}"
+STAMP="$(date +%Y%m%d)"
+BASE="twrp-${VERSION}-${DEVICE}-${STAMP}"
+
+cp "$OUT_IMG" "$DIST/twrp-${DEVICE}-${STAMP}.img"
+cp "$OUT_IMG" "$DIST/recovery.img"
+
+# Odin (AP スロット) 用 tar
+tar -H ustar -cf "$DIST/${BASE}-odin.tar" -C "$(dirname "$OUT_IMG")" recovery.img
+# Odin の tar.md5 (tar の末尾に md5 を ASCII で追記したもの)
+MD5="$(md5sum "$DIST/${BASE}-odin.tar" | cut -d' ' -f1)"
+cp "$DIST/${BASE}-odin.tar" "$DIST/${BASE}-odin.tar.md5"
+printf '%s' "$MD5" >> "$DIST/${BASE}-odin.tar.md5"
+
+# 固定名のエイリアス (README / CI から参照しやすいように)
+cp "$DIST/${BASE}-odin.tar"     "$DIST/twrp-sc42a-a10eu.tar"
+cp "$DIST/${BASE}-odin.tar.md5" "$DIST/twrp-sc42a-a10eu.tar.md5"
+cp "$OUT_IMG"                   "$DIST/twrp-sc42a-a10eu.img"
+
+# まとめ zip
+if command -v zip >/dev/null 2>&1; then
+    ( cd "$DIST" && zip -q -9 "${BASE}.zip" "recovery.img" "${BASE}-odin.tar" "${BASE}-odin.tar.md5" )
+else
+    ( cd "$DIST" && python3 -m zipfile -c "${BASE}.zip" "recovery.img" "${BASE}-odin.tar" "${BASE}-odin.tar.md5" )
+fi
+
+{
+    echo "device: SC-42A (a10eu)"
+    echo "twrp: ${VERSION}"
+    echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "lunch: ${TWRP_LUNCH}"
+    echo "image: $(stat -c%s "$OUT_IMG") bytes"
+    echo "sha256: $(sha256sum "$OUT_IMG" | cut -d' ' -f1)"
+} > "$DIST/build-info.txt"
+
+ls -l "$DIST"
+echo
+echo "完了:"
+echo "  書き込み用イメージ : $DIST/recovery.img (= twrp-sc42a-a10eu.img)"
+echo "  Odin (AP)         : $DIST/${BASE}-odin.tar"
+echo "  まとめ            : $DIST/${BASE}.zip"

@@ -1,0 +1,6 @@
+# 純正 init.recovery.samsung.rc と同じ (init.rc が import する)
+on init
+    # unlink /efs > /mnt/vendor/efs
+    rm /efs
+    mkdir /efs
+    mkdir /sec_efs

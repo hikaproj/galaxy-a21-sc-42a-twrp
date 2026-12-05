@@ -1,0 +1,42 @@
+# TWRP recovery.fstab for Samsung Galaxy A21 SC-42A (a10eu)
+#
+# TWRP の parser (partition.cpp) は 2 形式を判別する。混在させないこと:
+#   AOSP 形式 : <src|device> <mount_point> <type> <options> [fs_mgr flags]
+#               行頭が "/dev/" か "/devices/" か、"/" 以外で始まる場合
+#   TWRP 形式 : <mount_point> <type> <device> [device2] flags=...
+#
+# ここでは AOSP 形式で「パーティションの実体」だけを定義し、
+# TWRP 固有のフラグ・表示名・イメージ項目・外部ストレージは twrp.flags 側に置く。
+#
+# 純正 SC42AOMU1BVH1 の system/etc/recovery.fstab と同じ by-name を使用。
+# カーネルが /dev/block/platform/13500000.dwmmc0/by-name/* を作り、
+# init.recovery.exynos7884B.rc が /dev/block/by-name をそこへ symlink する。
+
+# --- ダイナミックパーティション (super / group_basic) : 論理名で指定 ---
+system      /system     ext4    ro,barrier=1
+vendor      /vendor     ext4    ro,barrier=1
+product     /product    ext4    ro,barrier=1
+odm         /odm        ext4    ro,barrier=1
+
+# --- 物理パーティション ---
+/dev/block/platform/13500000.dwmmc0/by-name/userdata  /data      f2fs  noatime,nosuid,nodev,discard,fsync_mode=nobarrier
+/dev/block/platform/13500000.dwmmc0/by-name/cache     /cache     ext4  noatime,nosuid,nodev,discard
+/dev/block/platform/13500000.dwmmc0/by-name/metadata  /metadata  ext4  noatime,nosuid,nodev,discard
+/dev/block/platform/13500000.dwmmc0/by-name/efs       /efs       ext4  noatime,nosuid,nodev
+/dev/block/platform/13500000.dwmmc0/by-name/sec_efs   /sec_efs   ext4  noatime,nosuid,nodev
+/dev/block/platform/13500000.dwmmc0/by-name/prism     /prism     ext4  ro,barrier=1
+/dev/block/platform/13500000.dwmmc0/by-name/optics    /optics    ext4  ro,barrier=1
+/dev/block/platform/13500000.dwmmc0/by-name/boot      /boot      emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/recovery  /recovery  emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/dtbo      /dtbo      emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/vbmeta    /vbmeta    emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/vbmeta_samsung  /vbmeta_samsung  emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/radio     /modem     emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/param     /param     emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/misc      /misc      emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/keydata   /keydata   ext4  noatime,nosuid,nodev
+/dev/block/platform/13500000.dwmmc0/by-name/keyrefuge /keyrefuge ext4  noatime,nosuid,nodev
+/dev/block/platform/13500000.dwmmc0/by-name/carrier   /carrier   ext4  noatime,nosuid,nodev
+/dev/block/platform/13500000.dwmmc0/by-name/hidden    /preload   ext4  ro,barrier=1
+/dev/block/platform/13500000.dwmmc0/by-name/vbmeta_system  /vbmeta_system  emmc  defaults
+/dev/block/platform/13500000.dwmmc0/by-name/vendor_boot    /vendor_boot    emmc  defaults

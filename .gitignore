@@ -1,0 +1,17 @@
+# ビルド生成物
+out/
+dist/
+*.img
+*.tar
+*.tar.md5
+!prebuilt/*.img
+
+# 解析作業
+extracted/
+extract_test/
+__pycache__/
+*.pyc
+
+# エディタ
+.vscode/
+.idea/

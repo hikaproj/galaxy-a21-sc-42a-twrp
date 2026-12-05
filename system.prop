@@ -1,0 +1,9 @@
+# SC-42A (a10eu) — 純正 prop.default から抜粋
+ro.product.board=universal7884B
+ro.board.platform=universal7884B
+ro.hardware.chipname=exynos7884B
+ro.boot.bootdevice=13500000.dwmmc0
+ro.boot.dynamic_partitions=true
+sys.usb.controller=13600000.dwc3
+ro.sf.lcd_density=320
+ro.hardware.keystore=mdfpp
