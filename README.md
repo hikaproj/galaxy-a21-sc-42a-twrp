@@ -3,6 +3,8 @@
 NTT docomo **Galaxy A21 SC-42A**（コードネーム `a10eu` / `a10eudcm`、Exynos 7884B）用の
 非公式 TWRP デバイスツリーと、GitHub Actions によるビルド構成です。
 
+リポジトリ: **https://github.com/hikaproj/galaxy-a21-sc-42a-twrp**
+
 純正ファームウェア **SC42AOMU1BVH1**（Android 11 / 2022-09-01）の `boot.img` と
 `recovery.img` を実際に解析して、ヘッダー・オフセット・パーティション・
 タッチパネル（Himax HX83102）の扱いを合わせています。
@@ -156,7 +158,7 @@ android_device_samsung_a10eu/
 │   ├── patch_kernel_bootmode.py        # タッチ有効化パッチ
 │   ├── extract_stock.py                # 純正イメージ解析・prebuilt 再生成
 │   └── verify_boot_image.py            # 生成物の構造チェック
-├── .github/workflows/build-twrp.yml    # GitHub Actions
+├── .github/workflows/build-twrp.yml    # GitHub Actions（リポジトリには未追加: 5.1 参照）
 └── docs/ANALYSIS.md                    # 解析メモ（詳細）
 ```
 
@@ -167,7 +169,7 @@ android_device_samsung_a10eu/
 
 ## 5. GitHub Actions でビルドする
 
-### 5.1 リポジトリ
+### 5.1 リポジトリとワークフローの追加
 
 このツリーは **https://github.com/hikaproj/galaxy-a21-sc-42a-twrp** に置いてあります
 （リポジトリのルート = このディレクトリ）。
@@ -181,16 +183,32 @@ git clone https://github.com/hikaproj/galaxy-a21-sc-42a-twrp.git
 
 ```bash
 git add -A
-git commit -m "TWRP device tree for SC-42A (a10eu)"
+git commit -m "..."
 git push origin main
 ```
 
-> GitHub App の権限で `.github/workflows/` を含む push が拒否される場合
-> （`refusing to allow a GitHub App to create or update workflow`）は、
-> ワークフローファイルだけを GitHub の Web UI から追加するか、
-> `workflows` 権限を付与してから push してください。
+#### ワークフローファイル（初回だけ手動）
 
-`.github/workflows/build-twrp.yml` がリポジトリに入ると、push でビルドが始まります。
+このリポジトリには **`.github/workflows/build-twrp.yml` がまだ入っていません**。
+GitHub App に `workflows` 権限が無いため、`.github/workflows/` を含む push が
+`refusing to allow a GitHub App to create or update workflow` で拒否されるためです。
+次のどちらかで追加してください。
+
+**A. GitHub の Web UI から追加（権限不要・おすすめ）**
+
+1. リポジトリで **Add file → Create new file**
+2. ファイル名に `.github/workflows/build-twrp.yml` を入力
+3. 同梱の `build-twrp.yml`（配布 zip 内の `.github/workflows/build-twrp.yml`）
+   の中身をそのまま貼り付けて **Commit changes**
+
+**B. 権限を付与して push**
+
+1. https://github.com/apps/pickle/installations/new で対象リポジトリに
+   `Workflows` 権限を付ける（または Personal Access Token を使う）
+2. `mkdir -p .github/workflows && cp /path/to/build-twrp.yml .github/workflows/`
+3. `git add .github && git commit -m "add build workflow" && git push`
+
+ワークフローが入ると、以降は push / 手動実行 / `v*` タグでビルドが動きます。
 
 ### 5.2 実行
 
