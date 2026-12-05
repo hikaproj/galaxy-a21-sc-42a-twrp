@@ -119,10 +119,11 @@ jobs:
       - name: スワップを追加 (リンク時の OOM 対策)
         run: |
           set -euo pipefail
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /swapfile_twrp
+          sudo chmod 600 /swapfile_twrp
+          sudo mkswap /swapfile_twrp
+          sudo swapon /swapfile_twrp
           free -h
 
       - name: ビルド依存パッケージを導入
