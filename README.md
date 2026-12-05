@@ -1,0 +1,1 @@
+# galaxy-a21-sc-42a-twrp
