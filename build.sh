@@ -56,10 +56,14 @@ python3 "$DEVICE_DIR/tools/patch_kernel_bootmode.py" "$DEVICE_DIR/prebuilt/Image
 
 echo "== 2/5 ビルド (lunch ${TWRP_LUNCH} / mka recoveryimage -j${JOBS})"
 export ALLOW_MISSING_DEPENDENCIES=true
+# AOSP の build/envsetup.sh・lunch・mka は nounset (set -u) 非対応。
+# (`TOP: unbound variable` などで即死するため、この区間だけ set +u にする)
+set +u
 # shellcheck disable=SC1091
 source build/envsetup.sh
 lunch "$TWRP_LUNCH"
 mka recoveryimage -j"$JOBS"
+set -u
 
 OUT_IMG="out/target/product/${DEVICE}/recovery.img"
 [ -f "$OUT_IMG" ] || { echo "エラー: $OUT_IMG がありません" >&2; exit 1; }
