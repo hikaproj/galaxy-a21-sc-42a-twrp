@@ -55,11 +55,23 @@ echo "== 1/5 純正カーネルをパッチ (Himax HX03102 タッチをリカバ
 python3 "$DEVICE_DIR/tools/patch_kernel_bootmode.py" "$DEVICE_DIR/prebuilt/Image"
 
 # ccache を安全に使う。
-#   CI の一部ランナーでは $HOME/.ccache が書き込み不可 (Read-only file system) に
-#   なり、コンパイルが全部落ちる。書けないなら out/ 配下に移し、それも駄目なら
-#   ccache を無効化して素の clang でビルドする。
+#   Android 12 の Soong はコンパイルを nsjail サンドボックス内で実行し
+#   (build/soong/ui/build/sandbox_linux.go)、ソースツリーと out/ 以外は
+#   読み取り専用になる。そのため CI ランナーの $HOME/.ccache はコンパイル時に
+#   "ccache: error: Failed to create directory ...: Read-only file system" で書けない。
+#   さらに CI ではキャッシュを前回から復元できない (run が毎回失敗して保存されない)。
+#   → CI ($CI) では ccache を無効化し、CCACHE_DIR も out/ 内に逃がす。
+#   ローカルでは従来どおり $HOME/.ccache を使い、書けない場合だけ無効化する。
 setup_ccache() {
     local dir
+    if [ -n "${CI:-}" ]; then
+        echo "ccache: CI では無効化 (Soong のサンドボックスが \$HOME に書けないため)"
+        export USE_CCACHE=0
+        export CCACHE_DISABLE=1
+        export CCACHE_DIR="$AOSP_ROOT/out/ccache"
+        unset CCACHE_EXEC
+        return 0
+    fi
     if [ "${USE_CCACHE:-1}" = "0" ]; then
         echo "ccache: 無効 (USE_CCACHE=0)"
         return 0
@@ -90,7 +102,7 @@ source build/envsetup.sh
 lunch "$TWRP_LUNCH"
 # vendorsetup.sh が CCACHE_EXEC / USE_CCACHE を上書きするので、ここで最終判断する
 setup_ccache
-df -h "${CCACHE_DIR:-$HOME}" . || true
+df -h "${CCACHE_DIR:-$HOME}" . 2>/dev/null || true
 mka recoveryimage -j"$JOBS"
 set -u
 
