@@ -103,7 +103,23 @@ lunch "$TWRP_LUNCH"
 # vendorsetup.sh が CCACHE_EXEC / USE_CCACHE を上書きするので、ここで最終判断する
 setup_ccache
 df -h "${CCACHE_DIR:-$HOME}" . 2>/dev/null || true
-mka recoveryimage -j"$JOBS"
+if ! mka recoveryimage -j"$JOBS"; then
+    # Android 12 + TWRP の既知の問題 (platform_manifest_twrp_aosp #82):
+    # AOSP はリカバリー用 vintf フラグメントを out/.../recovery/root/vendor/ に置くが、
+    # out/.../root/vendor は /system/vendor へのシンボリックリンクなので、
+    # TWRP の ramdisk 作成 rsync が "could not make way for new symlink: root/vendor"
+    # で落ちる。リンクを消して再実行すると通る (ramdisk の /vendor は実ディレクトリに
+    # なる。実行時は vendor パーティションをマウントするので実害なし)。
+    ROOT_VENDOR="out/target/product/${DEVICE}/root/vendor"
+    if [ -L "$ROOT_VENDOR" ]; then
+        echo "検出: $ROOT_VENDOR が /system/vendor へのシンボリックリンク (rsync 衝突)"
+        echo "      リンクを削除してリカバリー ramdisk を再作成します"
+        rm -f "$ROOT_VENDOR"
+        mka recoveryimage -j"$JOBS"
+    else
+        exit 1
+    fi
+fi
 set -u
 
 OUT_IMG="out/target/product/${DEVICE}/recovery.img"
