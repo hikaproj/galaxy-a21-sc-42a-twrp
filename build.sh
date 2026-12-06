@@ -54,6 +54,32 @@ echo "== AOSP ルート: $(pwd)"
 echo "== 1/5 純正カーネルをパッチ (Himax HX03102 タッチをリカバリーでも有効化)"
 python3 "$DEVICE_DIR/tools/patch_kernel_bootmode.py" "$DEVICE_DIR/prebuilt/Image"
 
+# ccache を安全に使う。
+#   CI の一部ランナーでは $HOME/.ccache が書き込み不可 (Read-only file system) に
+#   なり、コンパイルが全部落ちる。書けないなら out/ 配下に移し、それも駄目なら
+#   ccache を無効化して素の clang でビルドする。
+setup_ccache() {
+    local dir
+    if [ "${USE_CCACHE:-1}" = "0" ]; then
+        echo "ccache: 無効 (USE_CCACHE=0)"
+        return 0
+    fi
+    for dir in "${CCACHE_DIR:-$HOME/.ccache}" "$AOSP_ROOT/out/ccache"; do
+        if mkdir -p "$dir" 2>/dev/null && ( : > "$dir/.write-test.$$" ) 2>/dev/null; then
+            rm -f "$dir/.write-test.$$"
+            export CCACHE_DIR="$dir"
+            echo "ccache: $dir を使用"
+            return 0
+        fi
+        echo "ccache: $dir に書き込めないため別の場所を試します"
+    done
+    echo "注意: ccache 用の書き込み可能なディレクトリがないため ccache を無効化します"
+    export USE_CCACHE=0
+    export CCACHE_DISABLE=1
+    unset CCACHE_EXEC
+    return 0
+}
+
 echo "== 2/5 ビルド (lunch ${TWRP_LUNCH} / mka recoveryimage -j${JOBS})"
 export ALLOW_MISSING_DEPENDENCIES=true
 # AOSP の build/envsetup.sh・lunch・mka は nounset (set -u) 非対応。
@@ -62,6 +88,9 @@ set +u
 # shellcheck disable=SC1091
 source build/envsetup.sh
 lunch "$TWRP_LUNCH"
+# vendorsetup.sh が CCACHE_EXEC / USE_CCACHE を上書きするので、ここで最終判断する
+setup_ccache
+df -h "${CCACHE_DIR:-$HOME}" . || true
 mka recoveryimage -j"$JOBS"
 set -u
 
